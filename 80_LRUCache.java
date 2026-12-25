@@ -75,15 +75,15 @@ PART 2: SUMMARY OF THE APPROACH & LINE-BY-LINE EXPLANATION
 Problem Noted:
 146. LRU Cache (Design an LRU Cache) — Design a cache with fixed capacity
 supporting `get(key)` and `put(key, value)` in O(1) time, evicting the least
-recently used entry when full[cite: 6].
+recently used entry when full.
 
 Summary of the Approach:
 We combine a HashMap with a Doubly Linked List (DLL) using dummy `head` and
-`tail` nodes[cite: 6]. The HashMap gives O(1) lookup from `key` to `Node`,
-while the DLL keeps recency order: nodes right after `head` are Most Recently
-Used (MRU), and nodes right before `tail` are Least Recently Used (LRU)[cite: 6].
-Every `get` or existing `put` promotes the node to the front; a full `put`
-evicts the node right before `tail`.
+`tail` nodes. The HashMap gives O(1) lookup from `key` to `Node`, while the
+DLL keeps recency order: nodes right after `head` are Most Recently Used
+(MRU), and nodes right before `tail` are Least Recently Used (LRU). Every
+`get` or existing `put` promotes the node to the front; a full `put` evicts
+the node right before `tail`.
 
 --------------------------------------------------------------------------------
 
@@ -142,35 +142,84 @@ What it does: Unlinks `node` from its current neighbors in O(1) time.
 PART 3: STEP-BY-STEP ITERATION WITH VISUAL REPRESENTATION
 ================================================================================
 
-Example (from the slide): capacity = 2
-Operations: put(1,1), put(2,2), get(1), put(3,3)[cite: 6]
-DLL order: HEAD <-> [MRU ... LRU] <-> TAIL
+Example: capacity = 2
+Operations: put(1,1), put(2,2), get(1), put(3,3)
 
---- Operation 1: put(1, 1) ---
-  * Tested: key 1 not in map, size 0 < 2.
-  * Added:  Node(1,1) inserted after HEAD.
-  * Map: {1: (1,1)}
-  * DLL: HEAD <-> (1,1) <-> TAIL
+Box Legend (every node has 3 slots):
+  +------+--------+------+
+  | prev | (k, v) | next |
+  +------+--------+------+
+  - `next` arrows point RIGHT (-->)
+  - `prev` arrows point LEFT  (<--)
+  - `H` = dummy HEAD (-1,-1), `T` = dummy TAIL (-1,-1)
 
---- Operation 2: put(2, 2) ---
-  * Tested: key 2 not in map, size 1 < 2.
-  * Added:  Node(2,2) inserted after HEAD.
-  * Map: {1: (1,1), 2: (2,2)}
-  * DLL: HEAD <-> (2,2) <-> (1,1) <-> TAIL
+--- Initial State (after constructor) ---
+  Map: {}
+  +------+---------+------+        +------+---------+------+
+  | null | H(-1,-1)|  T   |  --->  |  H   | T(-1,-1)| null |
+  |      |         |      |  <---  |      |         |      |
+  +------+---------+------+        +------+---------+------+
 
---- Operation 3: get(1) ---
-  * Tested: key 1 found in map -> returns 1.
-  * Promoted: removeNode((1,1)) then insertAfterHead((1,1)).
-  * DLL: HEAD <-> (1,1) <-> (2,2) <-> TAIL
+--- Step 1: put(1, 1) ---
+  * Action: Key 1 not in map, size 0 < 2. Create N1(1,1), insertAfterHead(N1).
+  * Pointer wiring in insertAfterHead(N1):
+      N1.next = H.next (T)
+      N1.prev = H
+      H.next.prev (T.prev) = N1
+      H.next = N1
+  * Map: { 1 -> N1 }
+  +------+---------+------+        +------+--------+------+        +------+---------+------+
+  | null | H(-1,-1)|  N1  |  --->  |  H   | (1,1)  |  T   |  --->  |  N1  | T(-1,-1)| null |
+  |      |         |      |  <---  |      |        |      |  <---  |      |         |      |
+  +------+---------+------+        +------+--------+------+        +------+---------+------+
 
---- Operation 4: put(3, 3) ---
-  * Tested: key 3 not in map, size 2 == capacity -> EVICT LRU!
-  * Deleted from DLL (before TAIL):
-      HEAD <-> (1,1) <-> [ X (2,2) ] <-> TAIL
-      DLL after removeNode: HEAD <-> (1,1) <-> TAIL
-  * Deleted from Map: remove key 2 -> Map: {1: (1,1)}
-  * Added: insertAfterHead(Node(3,3)) -> Map: {1: (1,1), 3: (3,3)}
-  * DLL: HEAD <-> (3,3) <-> (1,1) <-> TAIL
+--- Step 2: put(2, 2) ---
+  * Action: Key 2 not in map, size 1 < 2. Create N2(2,2), insertAfterHead(N2).
+  * Pointer wiring in insertAfterHead(N2):
+      N2.next = H.next (N1)
+      N2.prev = H
+      N1.prev = N2
+      H.next = N2
+  * Map: { 1 -> N1, 2 -> N2 }
+  +------+---------+------+   +------+--------+------+   +------+--------+------+   +------+---------+------+
+  | null | H(-1,-1)|  N2  |-->|  H   | (2,2)  |  N1  |-->|  N2  | (1,1)  |  T   |-->|  N1  | T(-1,-1)| null |
+  |      |         |      |<--|      |        |      |<--|      |        |      |<--|      |         |      |
+  +------+---------+------+   +------+--------+------+   +------+--------+------+   +------+---------+------+
+  (MRU is N2, LRU is N1)
+
+--- Step 3: get(1) ---
+  * Action: Key 1 found -> returns 1. Move N1 to MRU (after H).
+  * 3a) removeNode(N1):
+        N2.next = T
+        T.prev  = N2
+        N1.prev = null, N1.next = null   [N1 detached]
+  * 3b) insertAfterHead(N1):
+        N1.next = N2
+        N1.prev = H
+        N2.prev = N1
+        H.next  = N1
+  * Map: { 1 -> N1, 2 -> N2 }
+  +------+---------+------+   +------+--------+------+   +------+--------+------+   +------+---------+------+
+  | null | H(-1,-1)|  N1  |-->|  H   | (1,1)  |  N2  |-->|  N1  | (2,2)  |  T   |-->|  N2  | T(-1,-1)| null |
+  |      |         |      |<--|      |        |      |<--|      |        |      |<--|      |         |      |
+  +------+---------+------+   +------+--------+------+   +------+--------+------+   +------+---------+------+
+  (MRU is now N1, LRU is now N2)
+
+--- Step 4: put(3, 3) ---
+  * Action: Key 3 not in map, size 2 == capacity -> EVICT LRU (T.prev = N2).
+  * 4a) removeNode(N2) + map.remove(2):
+        H.next = T, T.prev = H, N2.prev = null, N2.next = null
+        [DELETED BOX]  +------+--------+------+
+                       | null | (2,2)  | null |   (removed from Map)
+                       +------+--------+------+
+  * 4b) insertAfterHead(N3(3,3)) + map.put(3, N3):
+        N3.next = N1, N3.prev = H, N1.prev = N3, H.next = N3
+  * Map: { 1 -> N1, 3 -> N3 }
+  +------+---------+------+   +------+--------+------+   +------+--------+------+   +------+---------+------+
+  | null | H(-1,-1)|  N3  |-->|  H   | (3,3)  |  N1  |-->|  N3  | (1,1)  |  T   |-->|  N1  | T(-1,-1)| null |
+  |      |         |      |<--|      |        |      |<--|      |        |      |<--|      |         |      |
+  +------+---------+------+   +------+--------+------+   +------+--------+------+   +------+---------+------+
+  (MRU is N3, LRU is N1)
 
 ================================================================================
 PART 4: TIME & SPACE COMPLEXITY
