@@ -85,58 +85,159 @@ DLL keeps recency order: nodes right after `head` are Most Recently Used
 `get` or existing `put` promotes the node to the front; a full `put` evicts
 the node right before `tail`.
 
---------------------------------------------------------------------------------
+=== [Class & Fields] ===
 
 Line: class LRUCache {
-What it does: Declares the LeetCode cache class (`LRUCache` instead of
-`Solution`, matching LeetCode's design problem signature).
+What it does: Declares the LeetCode cache class (`LRUCache`).
 
 --------------------------------------------------------------------------------
 
-Line: private static class Node { ... }
-What it does: Defines a doubly linked list node storing `key`, `value`, `prev`,
-and `next` pointers.
+Line: private static class Node { int key; int value; Node prev; Node next; ... }
+What it does: Defines each doubly linked list node holding its key, value,
+previous-node pointer, and next-node pointer.
+
+--------------------------------------------------------------------------------
+
+Line: private final int capacity;
+What it does: Stores the maximum number of key-value pairs the cache can hold.
 
 --------------------------------------------------------------------------------
 
 Line: private final Map<Integer, Node> map = new HashMap<>();
-What it does: Maps each cache key directly to its Node for instant O(1)
-access and deletion.
+What it does: Maps each key to its Node for O(1) lookup, update, and removal.
 
 --------------------------------------------------------------------------------
 
-Line: private final Node head = new Node(-1, -1); / tail = new Node(-1, -1);
-What it does: Creates sentinel nodes so inserting and removing nodes never
-needs null-pointer edge checks for empty lists.
+Line: private final Node head = new Node(-1, -1);
+What it does: Creates a dummy front sentinel node (MRU boundary) so
+insertions/removals never hit null checks.
 
 --------------------------------------------------------------------------------
 
-Line: public LRUCache(int capacity) { ... }
-What it does: Saves `capacity` and connects `head` and `tail` into an empty
-doubly linked list.
+Line: private final Node tail = new Node(-1, -1);
+What it does: Creates a dummy back sentinel node (LRU boundary) so evictions
+never hit null checks.
+
+=== [Function: LRUCache(int capacity)] ===
+
+Line: this.capacity = capacity;
+What it does: Saves the requested cache capacity into the instance field.
 
 --------------------------------------------------------------------------------
 
-Line: public int get(int key) { ... }
-What it does: Returns `-1` if absent; otherwise promotes the node right after
-`head` and returns its value.
+Line: head.next = tail;
+What it does: Points `head`'s forward link straight to `tail` to represent an
+empty list.
 
 --------------------------------------------------------------------------------
 
-Line: public void put(int key, int value) { ... }
-What it does: Updates and promotes an existing key; if inserting a new key at
-full capacity, evicts `tail.prev` from both the DLL and HashMap, then inserts
-the new node after `head`.
+Line: tail.prev = head;
+What it does: Points `tail`'s backward link straight to `head` to complete the
+empty doubly linked list.
+
+=== [Function: get(int key)] ===
+
+Line: Node node = map.get(key);
+What it does: Looks up `key` in the HashMap and grabs its Node reference.
 
 --------------------------------------------------------------------------------
 
-Line: insertAfterHead(Node node)
-What it does: Links `node` into the MRU position right after `head`.
+Line: if (node == null) { return -1; }
+What it does: Cache miss—returns -1 immediately because the key is not stored.
 
 --------------------------------------------------------------------------------
 
-Line: removeNode(Node node)
-What it does: Unlinks `node` from its current neighbors in O(1) time.
+Line: removeNode(node);
+What it does: Unlinks `node` from its current position in the doubly linked list.
+
+--------------------------------------------------------------------------------
+
+Line: insertAfterHead(node);
+What it does: Re-attaches `node` right after `head` so it becomes the most
+recently used (MRU) entry.
+
+--------------------------------------------------------------------------------
+
+Line: return node.value;
+What it does: Returns the stored value for the requested key.
+
+=== [Function: put(int key, int value)] ===
+
+Line: Node node = map.get(key);
+What it does: Checks whether `key` already exists in the cache.
+
+--------------------------------------------------------------------------------
+
+Line: if (node != null) { ... return; }
+What it does: Existing-key path—updates `node.value`, detaches `node`, moves
+it to MRU right after `head`, and exits early.
+
+--------------------------------------------------------------------------------
+
+Line: if (map.size() == capacity) { ... }
+What it does: Cache-full check—if at capacity, grabs `Node lru = tail.prev`,
+removes it from the DLL, and deletes `lru.key` from the HashMap.
+
+--------------------------------------------------------------------------------
+
+Line: Node newNode = new Node(key, value);
+What it does: Allocates a new DLL node for the incoming key-value pair.
+
+--------------------------------------------------------------------------------
+
+Line: map.put(key, newNode);
+What it does: Registers the new key and its node in the HashMap.
+
+--------------------------------------------------------------------------------
+
+Line: insertAfterHead(newNode);
+What it does: Places the new node at the MRU front right after `head`.
+
+=== [Function: insertAfterHead(Node node)] ===
+
+Line: node.next = head.next;
+What it does: Connects `node`'s forward pointer to whatever real node (or
+`tail`) was previously right after `head`.
+
+--------------------------------------------------------------------------------
+
+Line: node.prev = head;
+What it does: Connects `node`'s backward pointer to `head`.
+
+--------------------------------------------------------------------------------
+
+Line: head.next.prev = node;
+What it does: Updates the old first node's (or `tail`'s) backward pointer to
+point back to `node` instead of `head`.
+
+--------------------------------------------------------------------------------
+
+Line: head.next = node;
+What it does: Updates `head`'s forward pointer to point to `node`, finishing
+the splice.
+
+=== [Function: removeNode(Node node)] ===
+
+Line: node.prev.next = node.next;
+What it does: Bypasses `node` going forward by linking its left neighbor directly
+to its right neighbor.
+
+--------------------------------------------------------------------------------
+
+Line: node.next.prev = node.prev;
+What it does: Bypasses `node` going backward by linking its right neighbor
+directly to its left neighbor.
+
+--------------------------------------------------------------------------------
+
+Line: node.prev = null;
+What it does: Clears `node`'s `prev` reference so it no longer points into the
+list.
+
+--------------------------------------------------------------------------------
+
+Line: node.next = null;
+What it does: Clears `node`'s `next` reference so `node` is fully detached.
 
 ================================================================================
 PART 3: STEP-BY-STEP ITERATION WITH VISUAL REPRESENTATION
